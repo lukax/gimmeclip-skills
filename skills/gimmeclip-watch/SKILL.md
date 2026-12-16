@@ -13,7 +13,7 @@ metadata:
         description: gimmeclip API key (gc_…), sent as a Bearer token. Needed for follows and the inbox.
 ---
 
-With the gimmeclip MCP connection, call its tools directly; discover the client's actual qualified tool names rather than guessing a prefix. If MCP is unavailable, run the bundled helper (Node 18+) with `GIMMECLIP_API_KEY` set:
+Discover qualified names with `tools/list` at `https://gimmeclip.com/mcp`. For follows and inbox actions, use OAuth explicitly scoped to this URL or an account bearer key. `/mcp/account` exposes only `search` and `execute`; Code Mode does not support follows or inbox actions. If only Code Mode is connected, ask the user to authorize `/mcp` or use the bundled Node 18+ helper with `GIMMECLIP_API_KEY` already set. Never ask for a key in chat.
 
 ```sh
 node <skill-directory>/scripts/gimmeclip.mjs call get_channel_videos '{"url":"https://www.youtube.com/@channel"}'

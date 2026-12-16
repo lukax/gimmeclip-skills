@@ -3,7 +3,8 @@
  * gimmeclip for agents without the MCP connection: calls the same tools as https://gimmeclip.com/mcp.
  *   node gimmeclip.mjs tools [--code]
  *   node gimmeclip.mjs call <tool> ['{"url":"…"}'] [--text] [--no-wait] [--code]
- * Talks to https://gimmeclip.com/mcp (or /mcp/code with --code), sending GIMMECLIP_API_KEY as a Bearer token when set.
+ * Uses /mcp for named tools and /mcp/account for Code Mode (search, execute and tools --code).
+ * GIMMECLIP_API_KEY is optional for public tools and required for Code Mode.
  * Node 18+, no dependencies.
  *
  * Media jobs resume by id; workflow runs return immediately for review and manual status checks.
@@ -14,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 
 // Fixed, so an environment variable can't send the API key anywhere else.
 const ENDPOINT = 'https://gimmeclip.com/mcp';
+const isCodeTool = (name) => name === 'search' || name === 'execute';
 const WAIT_MS = 6 * 60_000;
 const RETRY_DELAYS = [1000, 3000, 9000];
 const TEMPORARY = new Set([502, 503, 504]);
@@ -67,8 +69,13 @@ async function attempt(fn, canRetry, sleep) {
 }
 
 let nextId = 1;
-export async function rpc(method, params, { fetch = globalThis.fetch, key = process.env.GIMMECLIP_API_KEY, endpoint = ENDPOINT } = {}) {
-  const res = await fetch(endpoint, {
+export async function rpc(method, params, { fetch = globalThis.fetch, key = process.env.GIMMECLIP_API_KEY, code = false } = {}) {
+  if (method === 'tools/call') {
+    if (code && !isCodeTool(params.name)) throw new Error('Code Mode exposes only search and execute. Omit --code for named tools on /mcp.');
+    code = isCodeTool(params.name);
+  }
+  if (code && !key) throw new Error('Code Mode requires GIMMECLIP_API_KEY or a signed-in MCP connection to https://gimmeclip.com/mcp/account.');
+  const res = await fetch(code ? `${ENDPOINT}/account` : ENDPOINT, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -109,10 +116,10 @@ export async function call(name, args = {}, { wait = true, log = () => {}, sleep
 async function main(argv) {
   const flags = new Set(argv.filter((a) => a.startsWith('--')));
   const [command, tool, json] = argv.filter((a) => !a.startsWith('--'));
-  const endpoint = flags.has('--code') ? `${ENDPOINT}/code` : ENDPOINT;
+  const code = flags.has('--code');
   if (command === 'tools') {
-    const { tools } = await attempt(() => rpc('tools/list', {}, { endpoint }), true, (ms) => new Promise((r) => setTimeout(r, ms)));
-    for (const t of tools) console.log(`${t.name}: ${t.description}\n  input: ${JSON.stringify(t.inputSchema.properties)}\n`);
+    const { tools } = await attempt(() => rpc('tools/list', {}, { code }), true, (ms) => new Promise((r) => setTimeout(r, ms)));
+    for (const t of tools) console.log(`${t.name}: ${t.description}\n  input: ${JSON.stringify(t.inputSchema)}\n`);
     return 0;
   }
   if (command !== 'call' || !tool) {
@@ -126,9 +133,9 @@ async function main(argv) {
     console.error('The arguments must be one JSON object.');
     return 2;
   }
-  const result = await call(tool, args, { endpoint, wait: !flags.has('--no-wait'), log: (line) => console.error(line) });
+  const result = await call(tool, args, { code, wait: !flags.has('--no-wait'), log: (line) => console.error(line) });
   // Code Mode repeats its entire structured payload in text for text-only MCP clients.
-  if (!flags.has('--code') || result.isError || !result.structuredContent) console.log(textOf(result));
+  if (!isCodeTool(tool) || result.isError || !result.structuredContent) console.log(textOf(result));
   if (result.structuredContent) console.log(JSON.stringify(result.structuredContent, null, 2));
   const textUrl = result.structuredContent?.text_url;
   if (flags.has('--text') && tool === 'get_transcript' && args.query === undefined && textUrl) {

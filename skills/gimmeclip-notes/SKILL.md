@@ -13,7 +13,7 @@ metadata:
         description: Optional gimmeclip API key (gc_…), sent as a Bearer token for the account's own daily limits.
 ---
 
-Call the gimmeclip MCP tools directly using the client's actual qualified names. Without MCP, use the bundled Node 18+ helper.
+Discover qualified names with `tools/list`. These direct calls and polls are for `https://gimmeclip.com/mcp` (optional bearer key). If you see only `search` and `execute` on `/mcp/account`, use `gimmeclip-workflow` instead: search for `get_transcript`, await the method inside `execute` and check the run by ID. Read any requested transcript file outside the sandbox. Without MCP, use the bundled Node 18+ helper on `/mcp`.
 
 **Quotes and specific mentions:** Call `get_transcript` with `{url, query, limit: 5}` (or use an existing `transcript_id` instead of the URL). Repeat `query`, `limit` and any `fuzzy` or `compact` options when polling by ID. Answer from the returned `matches`, quoting the actual words with source times. Never fetch a transcript file or use `--text` for a quote. If exact search misses, try `fuzzy: true` on the same ID for approximate wording; disclose approximate matches and don't claim a limited result is exhaustive. For highlights on a topic instead, use `find_moments` with `{url, mode: "ranked", looking, limit: 3}`. Poll with `{moments_id, limit: 3}`. Don't authorize credit without an explicit ceiling from the user.
 

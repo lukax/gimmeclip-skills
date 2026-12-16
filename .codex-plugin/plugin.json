@@ -1,7 +1,7 @@
 {
   "name": "gimmeclip",
-  "version": "0.3.0",
-  "description": "Find quotes, rank highlights, download and caption public videos, follow YouTube channels and run optional Code Mode workflows.",
+  "version": "0.4.0",
+  "description": "Find quotes, rank highlights, download and caption public videos or follow YouTube channels. Sign in to Code Mode for workflows.",
   "author": { "name": "Lucas Espindola", "url": "https://lucasespindola.com" },
   "homepage": "https://gimmeclip.com/docs/",
   "repository": "https://github.com/lukax/gimmeclip-skills",
@@ -12,7 +12,7 @@
   "interface": {
     "displayName": "gimmeclip",
     "shortDescription": "Clip, download and transcribe videos",
-    "longDescription": "Search speech for a quote, compare ranked highlights, make captioned clips and guest kits, download files or write timestamped notes. Follow YouTube channels and run multi-step workflows with the optional Code Mode connector. Public videos only. Following and Code Mode require an account; approve workflow renders and paid searches in your browser.",
+    "longDescription": "Search speech for a quote, compare ranked highlights, make captioned clips and guest kits, download files or write timestamped notes. Use /mcp for individual tools, including channel follows with account access. Connect /mcp/account for Code Mode workflows and approve renders and paid searches in your browser. Public videos only.",
     "developerName": "Lucas Espindola",
     "category": "Productivity",
     "capabilities": ["Read", "Write"],

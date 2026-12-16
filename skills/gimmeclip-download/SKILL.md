@@ -13,7 +13,7 @@ metadata:
         description: Optional gimmeclip API key (gc_…), sent as a Bearer token for the account's own daily limits.
 ---
 
-With the gimmeclip MCP connection, call its tools directly; discover the client's actual qualified tool names rather than guessing a prefix. If MCP is unavailable, run the bundled helper (Node 18+), which calls the same tools and waits for long exports by their id:
+Discover qualified names with `tools/list`. These direct calls and polls are for `https://gimmeclip.com/mcp` (optional bearer key). If you see only `search` and `execute` on `/mcp/account`, use `gimmeclip-workflow` instead: search for `download_video`, await the method inside `execute` and check the run by ID. Without MCP, the bundled Node 18+ helper uses `/mcp` and waits for long exports:
 
 ```sh
 node <skill-directory>/scripts/gimmeclip.mjs call get_video_info '{"url":"https://x.com/user/status/123"}'

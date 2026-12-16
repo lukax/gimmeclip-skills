@@ -1,8 +1,8 @@
 {
   "name": "gimmeclip",
   "displayName": "gimmeclip",
-  "version": "0.3.0",
-  "description": "Find quotes, rank highlights, download and caption public videos, follow YouTube channels and run optional Code Mode workflows.",
+  "version": "0.4.0",
+  "description": "Find quotes, rank highlights, download and caption public videos or follow YouTube channels. Sign in to Code Mode for workflows.",
   "author": { "name": "Lucas Espindola", "url": "https://lucasespindola.com" },
   "homepage": "https://gimmeclip.com/docs/",
   "repository": "https://github.com/lukax/gimmeclip-skills",
