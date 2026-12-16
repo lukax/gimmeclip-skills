@@ -1,12 +1,12 @@
 {
   "name": "gimmeclip",
-  "description": "gimmeclip skills and MCP server for downloading, clipping and transcribing public videos.",
+  "description": "gimmeclip skills and MCP connector for video clips.",
   "owner": { "name": "Lucas Espindola", "url": "https://lucasespindola.com" },
   "plugins": [
     {
       "name": "gimmeclip",
       "source": "./",
-      "description": "Download, clip, caption and transcribe public videos, and follow YouTube channels, with four skills.",
+      "description": "Five skills to find quotes, clip and download videos, take notes, follow channels and automate video workflows.",
       "category": "productivity",
       "tags": ["video", "clips", "transcript", "mcp"]
     }

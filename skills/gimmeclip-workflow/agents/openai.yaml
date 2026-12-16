@@ -1,0 +1,4 @@
+interface:
+  display_name: "Video workflows"
+  short_description: "Run or schedule video workflows in Code Mode"
+  default_prompt: "Use $gimmeclip-workflow to rank three highlights per new episode of a followed channel and show me how to review the results."

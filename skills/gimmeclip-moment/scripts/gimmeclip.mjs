@@ -1,24 +1,25 @@
 #!/usr/bin/env node
 /**
  * gimmeclip for agents without the MCP connection: calls the same tools as https://gimmeclip.com/mcp.
- *   node gimmeclip.mjs tools
- *   node gimmeclip.mjs call <tool> ['{"url":"…"}'] [--text] [--no-wait]
- * Sends GIMMECLIP_API_KEY (gc_…) as a Bearer token when set. Node 18+, no dependencies.
+ *   node gimmeclip.mjs tools [--code]
+ *   node gimmeclip.mjs call <tool> ['{"url":"…"}'] [--text] [--no-wait] [--code]
+ * Talks to https://gimmeclip.com/mcp (or /mcp/code with --code), sending GIMMECLIP_API_KEY as a Bearer token when set.
+ * Node 18+, no dependencies.
  *
- * A job still working (export_id, clip_id, edit_id, transcript_id) is resumed by its id, never resubmitted.
- * Network failures and 502/503/504 are retried with backoff only for read-only calls, idempotent calls and
- * resumes; a new download, share, edit or transcript is not, so one request never turns into two.
+ * Media jobs resume by id; workflow runs return immediately for review and manual status checks.
+ * Network failures and 502/503/504 are retried with backoff only for read-only calls, idempotent calls and resumes.
  * Rejected keys (401), quota and invalid-input errors are reported, not retried.
  */
 import { pathToFileURL } from 'node:url';
 
-const ENDPOINT = process.env.GIMMECLIP_MCP || 'https://gimmeclip.com/mcp';
-/** Resumes after the first call; the server waits up to ~45 s per call, so this is about six minutes. */
-const MAX_RESUMES = 8;
+// Fixed, so an environment variable can't send the API key anywhere else.
+const ENDPOINT = 'https://gimmeclip.com/mcp';
+const WAIT_MS = 6 * 60_000;
 const RETRY_DELAYS = [1000, 3000, 9000];
 const TEMPORARY = new Set([502, 503, 504]);
-const SAFE = new Set(['get_video_info', 'check_export', 'get_channel_videos', 'list_follows', 'check_inbox', 'follow_channel', 'unfollow_channel', 'update_inbox_item']);
-const JOB_IDS = ['export_id', 'clip_id', 'edit_id', 'transcript_id'];
+// Tools safe to repeat for every action, and the distinct set of status-only calls.
+const SAFE = new Set(['get_video_info', 'get_channel_videos', 'follow_channel', 'inbox', 'get_account', 'share_video', 'get_capabilities', 'clips', 'auto_cut', 'generate_chapters', 'get_batch', 'episode_package', 'search']);
+const STATUS_ID = new Map([['download_video', 'export_id'], ['edit_video', 'edit_id'], ['get_transcript', 'transcript_id'], ['find_moments', 'moments_id'], ['execute', 'run_id']]);
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -28,17 +29,29 @@ export class HttpError extends Error {
 }
 
 /** The call that continues an unfinished job, or null when the result is final. */
-export function resumeOf(structured) {
+export function resumeOf(structured, args = {}) {
   if (!structured || structured.state === undefined || structured.state === 'done' || structured.state === 'error') return null;
-  if (structured.export_id) return ['check_export', { export_id: structured.export_id }];
+  if (structured.export_id) return ['download_video', { export_id: structured.export_id }];
   if (structured.edit_id) return ['edit_video', { edit_id: structured.edit_id }];
   if (structured.clip_id) return ['share_video', { clip_id: structured.clip_id }];
-  if (structured.transcript_id) return ['get_transcript', { transcript_id: structured.transcript_id }];
+  // Keep only result filters, never repeat the URL, recipe or spending authorization.
+  if (structured.moments_id) return ['find_moments', { moments_id: structured.moments_id, ...filters(args, ['limit', 'compact']) }];
+  if (structured.transcript_id) return ['get_transcript', { transcript_id: structured.transcript_id, ...filters(args, ['query', 'fuzzy', 'limit', 'compact']) }];
+  if (structured.batch_id) return ['get_batch', { batch_id: structured.batch_id, ...filters(args, ['compact']) }];
   return null;
 }
 
+function filters(args, names) {
+  const out = {};
+  for (const key of names) if (args[key] !== undefined) out[key] = args[key];
+  return out;
+}
+
 /** Whether sending the same call twice is harmless. */
-export const retryable = (name, args = {}) => SAFE.has(name) || JOB_IDS.some((k) => typeof args[k] === 'string');
+export function retryable(name, args = {}) {
+  const id = STATUS_ID.get(name);
+  return SAFE.has(name) || (id !== undefined && typeof args[id] === 'string' && !args.url && !args.code);
+}
 
 const temporary = (err) => (err instanceof HttpError ? TEMPORARY.has(err.status) : err?.name === 'TypeError' && /fetch/i.test(err.message));
 
@@ -75,28 +88,35 @@ export async function rpc(method, params, { fetch = globalThis.fetch, key = proc
 const textOf = (result) => (result.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
 
 /** Calls a tool and, unless wait is false, keeps resuming an unfinished job by its id. */
-export async function call(name, args = {}, { wait = true, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ...opts } = {}) {
+export async function call(name, args = {}, { wait = true, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), timeout = WAIT_MS, ...opts } = {}) {
   let tool = name;
   let input = args;
-  for (let n = 0; ; n++) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
     const result = await attempt(() => rpc('tools/call', { name: tool, arguments: input }, opts), retryable(tool, input), sleep);
-    const next = wait && !result.isError ? resumeOf(result.structuredContent) : null;
-    if (!next || n >= MAX_RESUMES) return result;
+    const next = wait && !result.isError ? resumeOf(result.structuredContent, input) : null;
+    if (!next) return result;
     log(textOf(result));
     [tool, input] = next;
+    // Transcripts return immediately, unlike exports that usually long-poll. Never spin through
+    // a burst of reads or mistake the last pending response for a completed transcript.
+    const remaining = deadline - Date.now();
+    if (remaining > 0) await sleep(Math.min(2000, remaining));
+    if (Date.now() >= deadline) throw new Error(`Still processing. Resume with ${tool} ${JSON.stringify(input)}; do not start a new job.`);
   }
 }
 
 async function main(argv) {
   const flags = new Set(argv.filter((a) => a.startsWith('--')));
   const [command, tool, json] = argv.filter((a) => !a.startsWith('--'));
+  const endpoint = flags.has('--code') ? `${ENDPOINT}/code` : ENDPOINT;
   if (command === 'tools') {
-    const { tools } = await attempt(() => rpc('tools/list', {}), true, (ms) => new Promise((r) => setTimeout(r, ms)));
+    const { tools } = await attempt(() => rpc('tools/list', {}, { endpoint }), true, (ms) => new Promise((r) => setTimeout(r, ms)));
     for (const t of tools) console.log(`${t.name}: ${t.description}\n  input: ${JSON.stringify(t.inputSchema.properties)}\n`);
     return 0;
   }
   if (command !== 'call' || !tool) {
-    console.error('Usage:\n  node gimmeclip.mjs tools\n  node gimmeclip.mjs call <tool> [\'{"url":"…"}\'] [--text] [--no-wait]');
+    console.error('Usage:\n  node gimmeclip.mjs tools [--code]\n  node gimmeclip.mjs call <tool> [\'{"url":"…"}\'] [--text] [--no-wait] [--code]');
     return 2;
   }
   let args;
@@ -106,11 +126,12 @@ async function main(argv) {
     console.error('The arguments must be one JSON object.');
     return 2;
   }
-  const result = await call(tool, args, { wait: !flags.has('--no-wait'), log: (line) => console.error(line) });
-  console.log(textOf(result));
+  const result = await call(tool, args, { endpoint, wait: !flags.has('--no-wait'), log: (line) => console.error(line) });
+  // Code Mode repeats its entire structured payload in text for text-only MCP clients.
+  if (!flags.has('--code') || result.isError || !result.structuredContent) console.log(textOf(result));
   if (result.structuredContent) console.log(JSON.stringify(result.structuredContent, null, 2));
   const textUrl = result.structuredContent?.text_url;
-  if (flags.has('--text') && textUrl) {
+  if (flags.has('--text') && tool === 'get_transcript' && args.query === undefined && textUrl) {
     const res = await attempt(async () => {
       const r = await fetch(textUrl);
       if (!r.ok) throw new HttpError(r.status, `Transcript text answered HTTP ${r.status}.`);

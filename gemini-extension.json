@@ -1,7 +1,7 @@
 {
   "name": "gimmeclip",
-  "version": "0.1.0",
-  "description": "Download, clip, caption and transcribe public videos through gimmeclip.",
+  "version": "0.3.0",
+  "description": "Find quotes, rank highlights, clip and download public videos and run optional Code Mode workflows.",
   "mcpServers": {
     "gimmeclip": { "httpUrl": "https://gimmeclip.com/mcp" }
   },

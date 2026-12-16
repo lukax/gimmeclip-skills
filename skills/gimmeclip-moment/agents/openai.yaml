@@ -1,4 +1,4 @@
 interface:
   display_name: "Clip a moment"
-  short_description: "Make a short captioned clip of a video's best moment"
-  default_prompt: "Use $gimmeclip-moment to make a vertical captioned clip of the best moment in this video."
+  short_description: "Rank highlights, clip quotes and prepare guest kits"
+  default_prompt: "Use $gimmeclip-moment to rank three highlights and show the quotes and times before making a captioned clip."

@@ -13,7 +13,15 @@ metadata:
         description: Optional gimmeclip API key (gc_…), sent as a Bearer token for the account's own daily limits.
 ---
 
-With the gimmeclip MCP connection, call its tools directly; discover the client's actual qualified tool names rather than guessing a prefix. If MCP is unavailable, run the bundled helper (Node 18+); `--text` waits for the transcript and prints it:
+Call the gimmeclip MCP tools directly using the client's actual qualified names. Without MCP, use the bundled Node 18+ helper.
+
+**Quotes and specific mentions:** Call `get_transcript` with `{url, query, limit: 5}` (or use an existing `transcript_id` instead of the URL). Repeat `query`, `limit` and any `fuzzy` or `compact` options when polling by ID. Answer from the returned `matches`, quoting the actual words with source times. Never fetch a transcript file or use `--text` for a quote. If exact search misses, try `fuzzy: true` on the same ID for approximate wording; disclose approximate matches and don't claim a limited result is exhaustive. For highlights on a topic instead, use `find_moments` with `{url, mode: "ranked", looking, limit: 3}`. Poll with `{moments_id, limit: 3}`. Don't authorize credit without an explicit ceiling from the user.
+
+```sh
+node <skill-directory>/scripts/gimmeclip.mjs call get_transcript '{"url":"https://www.youtube.com/watch?v=jNQXAC9IVRw","query":"elephants","limit":3}'
+```
+
+**Full notes, summaries and transcripts only:** `--text` waits for the transcript and prints it:
 
 ```sh
 node <skill-directory>/scripts/gimmeclip.mjs call get_transcript '{"url":"https://www.tiktok.com/@user/video/123"}' --text
@@ -21,7 +29,7 @@ node <skill-directory>/scripts/gimmeclip.mjs call get_transcript '{"url":"https:
 
 1. Call `get_transcript` with `{ url }`. For a long video where the user cares about one part, pass `start` and `end` in seconds to transcribe only that. Pass `item` for a post with several videos (see `get_video_info`).
 2. If it returns a `transcript_id` that's still working, call `get_transcript` with only `{ transcript_id }` until it's done. Don't resend the `url`.
-3. Read `text_url`: timestamped speech, plus machine-labelled sounds such as `[music]` where nobody speaks. `markdown_url` and `json_url` hold the same transcript.
+3. For a transcript file, provide the requested link (`text_url`, `markdown_url` or `json_url`). For notes or summaries read the timestamped speech at `text_url` without a summarizing fetch tool that drops timestamps. Machine-labelled sounds such as `[music]` may appear where nobody speaks.
 4. Answer from the transcript only:
    - For notes: title and source link, then sections at clear topic changes, each with its start time (`m:ss` or `h:mm:ss`) and a few concise bullets.
    - For YouTube, link times as `https://www.youtube.com/watch?v=VIDEO_ID&t=SECONDSs`; elsewhere give plain times.

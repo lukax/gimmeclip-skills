@@ -1,11 +1,15 @@
 {
   "name": "gimmeclip",
   "displayName": "gimmeclip",
-  "version": "0.1.0",
-  "description": "Download, clip, caption and transcribe public videos from YouTube, TikTok, Instagram, X, Twitch and more; follow YouTube channels and clip their new videos.",
+  "version": "0.3.0",
+  "description": "Find quotes, rank highlights, download and caption public videos, follow YouTube channels and run optional Code Mode workflows.",
   "author": { "name": "Lucas Espindola", "url": "https://lucasespindola.com" },
   "homepage": "https://gimmeclip.com/docs/",
   "repository": "https://github.com/lukax/gimmeclip-skills",
   "license": "MIT",
-  "keywords": ["video", "clips", "download", "transcript", "captions", "youtube", "mcp"]
+  "keywords": ["video", "clips", "download", "transcript", "captions", "youtube", "mcp"],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://gimmeclip.com/docs/#skills",
+  "supportUrl": "https://gimmeclip.com/contact/",
+  "privacyPolicyUrl": "https://gimmeclip.com/privacy/"
 }

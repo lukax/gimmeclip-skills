@@ -21,13 +21,14 @@ node <skill-directory>/scripts/gimmeclip.mjs call download_video '{"url":"https:
 ```
 
 1. Call `get_video_info` first when the post may hold several videos (carousels, threads) or the user asked about quality or length. It lists each item with its qualities; pass the right `item` (1-based) from then on.
-2. Call `download_video` with `{ url }` and what the user asked for:
+2. If the user named a phrase rather than a time range, first call `get_transcript` with `{url, query, limit: 3}`. Preserve `query` and `limit` when polling with `transcript_id`. Use the matched source times, not the full transcript. Ask which excerpt to use if several match.
+3. Call `download_video` with `{ url }` and what the user asked for:
    - `quality`: `"1080"`, `"720"` (default), `"480"` or `"360"`, measured on the smaller side, so vertical videos count the same.
-   - `"audio"` for an MP3.
-   - `"gif"` for a looping GIF; it needs `start` and `end`, at most 10 seconds apart.
+   - `format: "mp3"` for audio.
+   - `format: "gif"` for a looping GIF; it needs `start` and `end`, at most 10 seconds apart.
    - `start` and `end` in seconds to keep only a part. Videos over two hours (Twitch and Kick broadcasts up to 48 hours) only download in parts of up to 10 minutes, so both are required.
-3. If it returns an `export_id` that's still preparing, call `check_export` with it until it's done. Don't call `download_video` again: that starts a second export and counts against the daily limit again.
-4. Reply with the file name, size and download link. The link stops working 15 minutes after its last request, so say so. Save the file to disk only if the user asks, to a new path, never overwriting an existing file (for example `curl -fL -o clip.mp4 '<link>'`).
+4. If it returns an `export_id` that's still preparing, call `download_video` again with only that `export_id` until it's done. Don't send the `url` again: that starts a second export and counts against the daily limit again.
+5. Reply with the file name, size and download link. The link stops working 15 minutes after its last request, so say so. Save the file to disk only if the user asks, to a new path, never overwriting an existing file (for example `curl -fL -o clip.mp4 '<link>'`).
 
 If the user wants a link to send to someone rather than a file, use `share_video` (a gimmeclip.com/w/… watch link kept for 30 days). Only public videos up to 1 GB.
 
