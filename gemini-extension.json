@@ -1,7 +1,7 @@
 {
   "name": "gimmeclip",
-  "version": "0.5.0",
-  "description": "Find quotes, rank highlights and download public videos in Code Mode without a key. Sign in to render clips or follow channels.",
+  "version": "0.6.0",
+  "description": "Find quotes, clip and download public videos without a key. Sign in to follow channels or manage your clips.",
   "mcpServers": {
     "gimmeclip": { "httpUrl": "https://gimmeclip.com/mcp" }
   },
